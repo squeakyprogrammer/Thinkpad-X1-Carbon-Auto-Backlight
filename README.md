@@ -43,7 +43,7 @@ Run `build.cmd`. It makes `AutoBacklight.exe` with the C# compiler that comes wi
 ## How it works
 
 - **Room:** the presence-detection chip beside the camera offers a "Brightness Sensor" to Windows. It reports only two levels, and Lenovo decides where the line is. The app reads that level and never opens the camera itself.
-- **Pace:** one reading a second while the window is in front, one a minute otherwise. A change is checked every second and has to hold for 3 seconds before the light follows.
+- **Pace:** one reading a second while the window is in front and for 10 seconds after unlocking or waking, one a minute otherwise. A change is checked every second and has to hold for 3 seconds before the light follows.
 - **Light:** set through Lenovo's `IBMPmDrv` driver. A level you set with Fn+Space stays until the room next changes.
 
 Neither the sensor nor the driver commands are officially documented, so a Lenovo update could stop either from working.

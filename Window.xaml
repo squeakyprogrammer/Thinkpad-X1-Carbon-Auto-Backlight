@@ -118,7 +118,7 @@
       <TextBlock Margin="0,12,0,0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource Quiet}"
                  Text="Keep the camera shutter open. When it is closed, every room reads as dark."/>
       <TextBlock Margin="0,8,0,0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource Quiet}"
-                 Text="Checks every second while this window is in front, and once a minute otherwise."/>
+                 Text="Checks every second while this window is in front or just after unlocking, and once a minute otherwise."/>
 
       <DockPanel Margin="0,20,0,0">
         <Button x:Name="Quit" DockPanel.Dock="Right" Content="Quit app" Margin="16,0,0,0" VerticalAlignment="Center"/>

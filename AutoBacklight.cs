@@ -21,6 +21,7 @@ using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("Auto Backlight")]
+[assembly: AssemblyVersion("1.1.0")]
 
 /// Keyboard backlight through Lenovo's power driver. Levels: 0 off, 1 low, 2 high.
 static class Backlight
@@ -130,7 +131,7 @@ class App
     int level;              // last sensor reading, 0 before the first
     int settled;            // last reading that held long enough to act on
     bool waiting, quitting;
-    DateTime asked, lastRead, changed;
+    DateTime asked, lastRead, changed, quickUntil;
     string sensorProblem, lightProblem;
 
     /// The light for a sensor reading, or -1 to leave it alone.
@@ -194,7 +195,8 @@ class App
         window.Deactivated += delegate { SetPace(); };
 
         sensor.Read += value => window.Dispatcher.BeginInvoke(new Action(() => Receive(value)));
-        SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Resume) window.Dispatcher.BeginInvoke(new Action(Ask)); };
+        SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Resume) window.Dispatcher.BeginInvoke(new Action(CheckNewRoom)); };
+        SystemEvents.SessionSwitch += (s, e) => { if (e.Reason == SessionSwitchReason.SessionUnlock) window.Dispatcher.BeginInvoke(new Action(CheckNewRoom)); };
         timer.Tick += delegate { Ask(); };
         SetPace();
         if (hidden) Ask(); else Show();
@@ -202,10 +204,13 @@ class App
 
     T Find<T>(string name) where T : class { return (T)window.FindName(name); }
 
-    /// Every second while the window is in front or a change is being confirmed, otherwise once a minute.
+    /// The laptop may have been carried into another room, so check every second for a while.
+    void CheckNewRoom() { quickUntil = DateTime.Now.AddSeconds(10); Ask(); }
+
+    /// Every second while the window is in front, just after unlocking or waking, or while a change is being confirmed. Otherwise once a minute.
     void SetPace()
     {
-        var pace = TimeSpan.FromSeconds(window.IsActive || level != settled ? 1 : 60);
+        var pace = TimeSpan.FromSeconds(window.IsActive || level != settled || DateTime.Now < quickUntil ? 1 : 60);
         if (timer.IsEnabled && timer.Interval == pace) return;
         timer.Stop(); timer.Interval = pace; timer.Start();
     }
@@ -216,6 +221,7 @@ class App
 
     void Ask()
     {
+        SetPace();
         if (waiting)
         {
             if (DateTime.Now - asked < TimeSpan.FromSeconds(5)) return;
