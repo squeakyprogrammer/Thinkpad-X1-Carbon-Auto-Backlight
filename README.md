@@ -8,7 +8,7 @@ It shows whether the room reads as bright (1) or dark (2) right now, and lets yo
 
 - A ThinkPad on Windows 11, with the right camera (see below) if you want it to follow the room
 - Lenovo's power management driver, which normally comes with the laptop
-- The camera shutter open, to follow the room. When it is closed, every room reads as dark
+- The camera shutter open, to follow the room. When it is fully closed, every room reads as dark
 - Windows and your apps in dark mode, to follow the room more reliably (see [Room or set times](#room-or-set-times))
 
 No admin rights and nothing to install.
@@ -46,13 +46,26 @@ Under **Turn the light on**, choose one:
 - **In dark rooms:** follows the brightness sensor. Best if you move between rooms. It works best with Windows and your apps in dark mode, because the sensor seems to go by whether it can see your face, not by how bright the room is. A bright screen lights your face, so a dark room can read as bright.
 - **At set times:** on and off at the times you enter, every day. The hours can run past midnight, like 17:00 to 08:00. The sensor is not used.
 
+## Adjust what counts as dark
+
+If dim rooms read as bright, close the camera shutter part-way. The sensor then sees less light and calls a room dark sooner.
+
+1. Sit in a room that is just dark enough for you to want the light on.
+2. Choose **In dark rooms** and keep the app window in front, so it checks every second.
+3. Close the shutter slowly until the app says **Dark room**, then leave it there.
+4. Go into a bright room and check that it still says **Bright room**. If it doesn't, open the shutter slightly.
+
+**The adjustment is very fine.** The shutter slides a long way, but only a small part of that takes the sensor from always bright to always dark. Move it a tiny bit at a time and give the app a few seconds to catch up.
+
+The shutter covers the camera too, so open it fully for video calls.
+
 ## Build it yourself
 
 Run `build.cmd`. It makes `AutoBacklight.exe` with the C# compiler that comes with Windows.
 
 ## How it works
 
-- **Room:** the presence-detection chip beside the camera offers a "Brightness Sensor" to Windows. It reports only two levels: 1 when it can see well enough, such as a visible face, and 2 when it is too dark or the shutter is closed. This is worked out from testing, not from Lenovo's documentation, and there is no known way to move the line between them. The app reads that level and never opens the camera itself.
+- **Room:** the presence-detection chip beside the camera offers a "Brightness Sensor" to Windows. It reports only two levels: 1 when it can see well enough, such as a visible face, and 2 when it is too dark or the shutter is closed. This is worked out from testing, not from Lenovo's documentation, and there is no known setting for the line between them. The shutter can shift it (see [Adjust what counts as dark](#adjust-what-counts-as-dark)). The app reads that level and never opens the camera itself.
 - **Window:** always dark, so it doesn't light your face. The drawn keys light up when the real keyboard light is on.
 - **Pace:** one reading a second while the window is in front and for 10 seconds after unlocking or waking, one a minute otherwise. A change is checked every second and has to hold for 3 seconds before the light follows.
 - **Set times:** the clock is checked at the same pace, so the light can switch up to a minute late.
