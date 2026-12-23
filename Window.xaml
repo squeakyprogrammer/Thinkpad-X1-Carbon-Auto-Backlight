@@ -5,12 +5,12 @@
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="15"
         Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}">
   <Window.Resources>
-    <!-- Swapped in code when the room changes -->
-    <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="Ink" Color="#1A1C1E"/>
-    <SolidColorBrush x:Key="Quiet" Color="#555B60"/>
-    <SolidColorBrush x:Key="Outline" Color="#6E757B"/>
-    <SolidColorBrush x:Key="Accent" Color="#C8102E"/>
+    <!-- Always dark: a bright window can light your face, which the sensor may take for a bright room -->
+    <SolidColorBrush x:Key="Surface" Color="#24272A"/>
+    <SolidColorBrush x:Key="Ink" Color="#F2F3F3"/>
+    <SolidColorBrush x:Key="Quiet" Color="#B4BABF"/>
+    <SolidColorBrush x:Key="Outline" Color="#949BA1"/>
+    <SolidColorBrush x:Key="Accent" Color="#FF5A60"/>
 
     <Style x:Key="Focus">
       <Setter Property="Control.Template">
@@ -72,6 +72,27 @@
       </Setter>
     </Style>
 
+    <Style TargetType="TextBox">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
+      <Setter Property="Width" Value="76"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="Edge" MinHeight="36" Padding="8,0" CornerRadius="4" BorderThickness="2"
+                    BorderBrush="{DynamicResource Outline}" Background="Transparent">
+              <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Ink}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
@@ -95,8 +116,8 @@
   </Window.Resources>
 
   <StackPanel>
-    <!-- Keys are drawn in code; their letters show the real keyboard light -->
-    <Canvas x:Name="Keys" Height="150" Background="#17181A" ClipToBounds="True" IsHitTestVisible="False"/>
+    <!-- Keys are drawn in code and lit like the real keyboard -->
+    <Canvas x:Name="Keys" Height="150" Background="#101112" ClipToBounds="True" IsHitTestVisible="False"/>
 
     <StackPanel Margin="24,20,24,20">
       <DockPanel>
@@ -106,21 +127,38 @@
       </DockPanel>
       <TextBlock x:Name="Status" Margin="0,4,0,0" TextWrapping="Wrap" MinHeight="20"/>
 
-      <TextBlock x:Name="ChoiceLabel" Text="Keyboard light in a dark room" FontWeight="SemiBold" Margin="0,24,0,0"/>
+      <TextBlock Text="Turn the light on" FontWeight="SemiBold" Margin="0,24,0,0"/>
       <StackPanel Orientation="Horizontal">
-        <RadioButton x:Name="Low" Content="Low" GroupName="Light" Margin="0,0,36,0" AutomationProperties.HelpText="Keyboard light in a dark room"/>
-        <RadioButton x:Name="High" Content="High" GroupName="Light" AutomationProperties.HelpText="Keyboard light in a dark room"/>
+        <RadioButton x:Name="ByRoom" Content="In dark rooms" GroupName="Mode" Margin="0,0,36,0" AutomationProperties.HelpText="Turn the light on"/>
+        <RadioButton x:Name="ByTime" Content="At set times" GroupName="Mode" AutomationProperties.HelpText="Turn the light on"/>
       </StackPanel>
-      <TextBlock Text="It switches off in a bright room." Foreground="{DynamicResource Quiet}"/>
+      <StackPanel x:Name="RoomOptions">
+        <TextBlock FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource Quiet}"
+                   Text="Keep the camera shutter open. When it is closed, every room reads as dark."/>
+        <TextBlock Margin="0,8,0,0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource Quiet}"
+                   Text="Checks every second while this window is in front or just after unlocking, and once a minute otherwise."/>
+      </StackPanel>
+      <StackPanel x:Name="TimeOptions" Visibility="Collapsed">
+        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+          <TextBlock x:Name="OnLabel" Text="On at" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <TextBox x:Name="OnAt" AutomationProperties.LabeledBy="{Binding ElementName=OnLabel}" AutomationProperties.HelpText="24-hour time, like 17:00"/>
+          <TextBlock x:Name="OffLabel" Text="Off at" VerticalAlignment="Center" Margin="24,0,10,0"/>
+          <TextBox x:Name="OffAt" AutomationProperties.LabeledBy="{Binding ElementName=OffLabel}" AutomationProperties.HelpText="24-hour time, like 08:00"/>
+        </StackPanel>
+        <TextBlock x:Name="TimeError" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+        <TextBlock Margin="0,8,0,0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource Quiet}"
+                   Text="24-hour times, like 17:00. The room sensor is not used."/>
+      </StackPanel>
 
-      <CheckBox x:Name="Startup" Content="Start when I sign in to Windows" Margin="0,16,0,0"/>
+      <TextBlock Text="Brightness when it is on" FontWeight="SemiBold" Margin="0,24,0,0"/>
+      <StackPanel Orientation="Horizontal">
+        <RadioButton x:Name="Low" Content="Low" GroupName="Light" Margin="0,0,36,0" AutomationProperties.HelpText="Brightness when it is on"/>
+        <RadioButton x:Name="High" Content="High" GroupName="Light" AutomationProperties.HelpText="Brightness when it is on"/>
+      </StackPanel>
 
-      <TextBlock Margin="0,12,0,0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource Quiet}"
-                 Text="Keep the camera shutter open. When it is closed, every room reads as dark."/>
-      <TextBlock Margin="0,8,0,0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource Quiet}"
-                 Text="Checks every second while this window is in front or just after unlocking, and once a minute otherwise."/>
+      <CheckBox x:Name="Startup" Content="Start when I sign in to Windows" Margin="0,12,0,0"/>
 
-      <DockPanel Margin="0,20,0,0">
+      <DockPanel Margin="0,16,0,0">
         <Button x:Name="Quit" DockPanel.Dock="Right" Content="Quit app" Margin="16,0,0,0" VerticalAlignment="Center"/>
         <TextBlock FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Quiet}"
                    Text="Closing the window keeps it running by the clock."/>

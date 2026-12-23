@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -8,6 +9,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
@@ -21,7 +23,7 @@ using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("Auto Backlight")]
-[assembly: AssemblyVersion("1.1.0")]
+[assembly: AssemblyVersion("1.2.0")]
 
 /// Keyboard backlight through Lenovo's power driver. Levels: 0 off, 1 low, 2 high.
 static class Backlight
@@ -120,15 +122,20 @@ class App
     const string RunKey = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run";
     const int Bright = 1, Dark = 2;
     static readonly string[] LightNames = { "off", "low", "high" };
+    static readonly string[] TimeFormats = { "H:mm", "H.mm", "HHmm", "%H", "h:mmtt", "htt" };
 
     readonly Window window;
-    readonly TextBlock room, sensorText, status;
+    readonly Canvas keys;
+    readonly TextBlock room, sensorText, status, timeError;
+    readonly TextBox onBox, offBox;
     readonly List<TextBlock> letters = new List<TextBlock>();
     readonly Forms.NotifyIcon tray;
     readonly DispatcherTimer timer = new DispatcherTimer();
     readonly RoomSensor sensor = new RoomSensor();
     int darkLight;          // 1 low, 2 high
-    int level;              // last sensor reading, 0 before the first
+    bool byTime;            // follow the set times instead of the room sensor
+    TimeSpan onAt, offAt;
+    int level;              // last sensor reading, 0 before the first. With set times: dark while the light should be on
     int settled;            // last reading that held long enough to act on
     bool waiting, quitting;
     DateTime asked, lastRead, changed, quickUntil;
@@ -140,9 +147,33 @@ class App
         return level == Bright ? 0 : level == Dark ? darkLight : -1;
     }
 
+    /// Whether the light should be on. The hours may run past midnight.
+    static bool InHours(TimeSpan now, TimeSpan on, TimeSpan off)
+    {
+        return on < off ? now >= on && now < off : now >= on || now < off;
+    }
+
+    /// Accepts 17:00, 17.00, 1700, 17, 5pm and 5:30 pm.
+    static bool ParseTime(string text, out TimeSpan time)
+    {
+        DateTime parsed;
+        bool valid = DateTime.TryParseExact(text.Replace(" ", ""), TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed);
+        time = parsed.TimeOfDay;
+        return valid;
+    }
+
+    static string TimeText(TimeSpan time) { return time.ToString(@"hh\:mm"); }
+
+    static bool ParsesAs(string text, string expected) { TimeSpan time; return ParseTime(text, out time) ? TimeText(time) == expected : expected == null; }
+
     static bool SelfCheck()
     {
-        return LightFor(Bright, 2) == 0 && LightFor(Dark, 1) == 1 && LightFor(Dark, 2) == 2 && LightFor(0, 1) == -1 && LightFor(3, 1) == -1
+        TimeSpan five = TimeSpan.FromHours(17), eight = TimeSpan.FromHours(8), noon = TimeSpan.FromHours(12);
+        return InHours(five, five, eight) && InHours(TimeSpan.Zero, five, eight) && !InHours(eight, five, eight) && !InHours(noon, five, eight)
+            && InHours(noon, eight, five) && !InHours(five, eight, five) && !InHours(TimeSpan.Zero, eight, five)
+            && ParsesAs("17:00", "17:00") && ParsesAs("8:05", "08:05") && ParsesAs("1700", "17:00") && ParsesAs("17", "17:00") && ParsesAs("7", "07:00")
+            && ParsesAs("5pm", "17:00") && ParsesAs("5:30 PM", "17:30") && ParsesAs("12am", "00:00") && ParsesAs("25:00", null) && ParsesAs("", null) && ParsesAs("late", null)
+            && LightFor(Bright, 2) == 0 && LightFor(Dark, 1) == 1 && LightFor(Dark, 2) == 2 && LightFor(0, 1) == -1 && LightFor(3, 1) == -1
             && Backlight.SetArgument(0x00250201, 0) == 0x100 && Backlight.SetArgument(0x00050231, 2) == 0x32;
     }
 
@@ -166,12 +197,30 @@ class App
     {
         window = (Window)XamlReader.Load(Assembly.GetExecutingAssembly().GetManifestResourceStream("Window.xaml"));
         room = Find<TextBlock>("Room"); sensorText = Find<TextBlock>("Sensor"); status = Find<TextBlock>("Status");
-        DrawKeys(Find<Canvas>("Keys"));
+        keys = Find<Canvas>("Keys");
+        DrawKeys(keys);
 
         darkLight = Equals(Registry.GetValue(Settings, "DarkLight", 1), 2) ? 2 : 1;
         Find<RadioButton>(darkLight == 2 ? "High" : "Low").IsChecked = true;
         Find<RadioButton>("Low").Checked += delegate { Choose(1); };
         Find<RadioButton>("High").Checked += delegate { Choose(2); };
+
+        timeError = Find<TextBlock>("TimeError"); onBox = Find<TextBox>("OnAt"); offBox = Find<TextBox>("OffAt");
+        if (!ParseTime(Convert.ToString(Registry.GetValue(Settings, "OnAt", "")), out onAt)) onAt = TimeSpan.FromHours(17);
+        if (!ParseTime(Convert.ToString(Registry.GetValue(Settings, "OffAt", "")), out offAt)) offAt = TimeSpan.FromHours(8);
+        onBox.Text = TimeText(onAt); offBox.Text = TimeText(offAt);
+        foreach (var box in new[] { onBox, offBox })
+        {
+            box.LostKeyboardFocus += delegate { SaveTimes(); };
+            box.KeyDown += (s, e) => { if (e.Key == Key.Enter) SaveTimes(); };
+        }
+        window.MouseDown += delegate { Keyboard.ClearFocus(); };   // clicking away finishes a time
+
+        byTime = Equals(Registry.GetValue(Settings, "ByTime", 0), 1);
+        Find<RadioButton>(byTime ? "ByTime" : "ByRoom").IsChecked = true;
+        ShowMode();
+        Find<RadioButton>("ByRoom").Checked += delegate { ChooseMode(false); };
+        Find<RadioButton>("ByTime").Checked += delegate { ChooseMode(true); };
 
         var startup = Find<CheckBox>("Startup");
         startup.IsChecked = Registry.GetValue(RunKey, "AutoBacklight", null) != null;
@@ -190,7 +239,7 @@ class App
 
         Find<Button>("Quit").Click += delegate { Quit(); };
         window.Closing += (s, e) => { if (!quitting) { e.Cancel = true; window.Hide(); } };
-        window.SourceInitialized += delegate { Render(); };
+        window.SourceInitialized += delegate { int on = 1; DwmSetWindowAttribute(new WindowInteropHelper(window).Handle, 20, ref on, 4); };   // dark title bar
         window.Activated += delegate { SetPace(); Ask(); };
         window.Deactivated += delegate { SetPace(); };
 
@@ -222,6 +271,14 @@ class App
     void Ask()
     {
         SetPace();
+        if (byTime)
+        {
+            level = InHours(DateTime.Now.TimeOfDay, onAt, offAt) ? Dark : Bright;
+            // As with the sensor, act only on a change, so Fn+Space is left alone in between.
+            if (level != settled) { settled = level; ApplyLight(); }
+            Render();
+            return;
+        }
         if (waiting)
         {
             if (DateTime.Now - asked < TimeSpan.FromSeconds(5)) return;
@@ -235,7 +292,7 @@ class App
             string problem = null;
             try { if (!sensor.Request()) problem = "This laptop has no brightness sensor that Windows can read."; }
             catch (Exception e) { sensor.Reset(); problem = "The brightness sensor could not be read: " + e.Message; }
-            if (problem != null) window.Dispatcher.BeginInvoke(new Action(() => { waiting = false; sensorProblem = problem; Render(); }));
+            if (problem != null) window.Dispatcher.BeginInvoke(new Action(() => { waiting = false; if (!byTime) sensorProblem = problem; Render(); }));
         });
         Render();
     }
@@ -245,6 +302,7 @@ class App
         if (!waiting) return;
         waiting = false;
         sensor.Release();
+        if (byTime) return;   // switched to set times while the sensor was answering
         sensorProblem = null;
         lastRead = DateTime.Now;
         if (value != level) { level = value; changed = DateTime.Now; }
@@ -253,6 +311,45 @@ class App
         if (level != settled && DateTime.Now - changed >= TimeSpan.FromSeconds(3)) { settled = level; ApplyLight(); }
         SetPace();
         Render();
+    }
+
+    void ShowMode()
+    {
+        Find<StackPanel>("RoomOptions").Visibility = byTime ? Visibility.Collapsed : Visibility.Visible;
+        Find<StackPanel>("TimeOptions").Visibility = byTime ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void ChooseMode(bool times)
+    {
+        byTime = times;
+        Registry.SetValue(Settings, "ByTime", times ? 1 : 0);
+        level = settled = 0;   // decide afresh
+        sensorProblem = null;
+        lastRead = default(DateTime);
+        ShowMode();
+        Ask();
+    }
+
+    void SaveTimes()
+    {
+        TimeSpan on, off;
+        bool onValid = ParseTime(onBox.Text, out on), offValid = ParseTime(offBox.Text, out off);
+        string problem = !onValid ? "The on time was not changed. Use a time like 17:00."
+            : !offValid ? "The off time was not changed. Use a time like 08:00."
+            : on == off ? "The times were not changed. On and off need to be different." : null;
+        timeError.Text = problem ?? "";
+        timeError.Visibility = problem == null ? Visibility.Collapsed : Visibility.Visible;
+        if (problem != null)
+        {
+            var peer = UIElementAutomationPeer.FromElement(timeError);
+            if (peer != null) peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            return;
+        }
+        onAt = on; offAt = off;
+        onBox.Text = TimeText(on); offBox.Text = TimeText(off);
+        Registry.SetValue(Settings, "OnAt", onBox.Text);
+        Registry.SetValue(Settings, "OffAt", offBox.Text);
+        if (byTime) Ask();
     }
 
     void Choose(int light)
@@ -274,35 +371,28 @@ class App
     void Render()
     {
         int light = -1;
+        string readProblem = null;
         try { light = Backlight.Level; }
-        catch (Win32Exception e) { lightProblem = "The keyboard light could not be read: " + e.Message; }
+        catch (Win32Exception e) { readProblem = "The keyboard light could not be read: " + e.Message; }
 
-        string heading = level == Bright ? "Bright room" : level == Dark ? "Dark room" : level == 0 ? (sensorProblem == null ? "Reading the room" : "No reading") : "Unknown reading";
+        string heading = byTime ? (level == Dark ? "On until " + TimeText(offAt) : "Off until " + TimeText(onAt)) : level == Bright ? "Bright room" : level == Dark ? "Dark room" : level == 0 ? (sensorProblem == null ? "Reading the room" : "No reading") : "Unknown reading";
         if (room.Text != heading)
         {
             room.Text = heading;
             var peer = UIElementAutomationPeer.FromElement(room);
             if (peer != null) peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
-        sensorText.Text = level == 0 ? "" : "Sensor reads " + level;
+        sensorText.Text = byTime || level == 0 ? "" : "Sensor reads " + level;
         string lightText = light >= 0 && light < LightNames.Length ? "Keyboard light is " + LightNames[light] : "";
-        status.Text = sensorProblem ?? lightProblem ?? (lastRead == default(DateTime) ? lightText : lightText + ", checked at " + lastRead.ToString("HH:mm:ss"));
+        status.Text = sensorProblem ?? lightProblem ?? readProblem ?? (lastRead == default(DateTime) ? lightText : lightText + ", checked at " + lastRead.ToString("HH:mm:ss"));
         tray.Text = level == 0 ? "Auto Backlight" : heading + ", " + lightText.ToLowerInvariant();
 
-        bool dark = level == Dark;
-        Paint("Surface", dark ? "#24272A" : "#FFFFFF");
-        Paint("Ink", dark ? "#F2F3F3" : "#1A1C1E");
-        Paint("Quiet", dark ? "#B4BABF" : "#555B60");
-        Paint("Outline", dark ? "#949BA1" : "#6E757B");
-        Paint("Accent", dark ? "#FF5A60" : "#C8102E");
-        int darkTitle = dark ? 1 : 0;
-        var handle = new WindowInteropHelper(window).Handle;
-        if (handle != IntPtr.Zero) DwmSetWindowAttribute(handle, 20, ref darkTitle, 4);
-
+        // Light spills out around the keys, as on the real keyboard, but dimly so the window does not light your face
+        keys.Background = Brush(light == 2 ? "#747E87" : light == 1 ? "#41484E" : "#101112");
         foreach (var letter in letters)
         {
-            letter.Foreground = Brush(light == 2 ? "#FFFFFF" : light == 1 ? "#B9C0C7" : "#5E6368");
-            letter.Effect = light == 2 ? new DropShadowEffect { Color = Colors.White, BlurRadius = 16, ShadowDepth = 0 } : null;
+            letter.Foreground = Brush(light > 0 ? "#FFFFFF" : "#4A4E52");
+            letter.Effect = light > 0 ? new DropShadowEffect { Color = Colors.White, BlurRadius = light == 2 ? 18 : 10, ShadowDepth = 0 } : null;
         }
     }
 
@@ -310,8 +400,6 @@ class App
     static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
     static SolidColorBrush Brush(string color) { return (SolidColorBrush)new BrushConverter().ConvertFromString(color); }
-
-    void Paint(string key, string color) { window.Resources[key] = Brush(color); }
 
     /// The middle of a ThinkPad keyboard, with the pointing stick between G, H and B.
     void DrawKeys(Canvas canvas)
