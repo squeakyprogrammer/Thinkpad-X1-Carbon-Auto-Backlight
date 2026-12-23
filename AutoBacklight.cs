@@ -23,7 +23,7 @@ using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("Auto Backlight")]
-[assembly: AssemblyVersion("1.2.0")]
+[assembly: AssemblyVersion("1.3.0")]
 
 /// Keyboard backlight through Lenovo's power driver. Levels: 0 off, 1 low, 2 high.
 static class Backlight
@@ -125,7 +125,6 @@ class App
     static readonly string[] TimeFormats = { "H:mm", "H.mm", "HHmm", "%H", "h:mmtt", "htt" };
 
     readonly Window window;
-    readonly Canvas keys;
     readonly TextBlock room, sensorText, status, timeError;
     readonly TextBox onBox, offBox;
     readonly List<TextBlock> letters = new List<TextBlock>();
@@ -197,8 +196,7 @@ class App
     {
         window = (Window)XamlReader.Load(Assembly.GetExecutingAssembly().GetManifestResourceStream("Window.xaml"));
         room = Find<TextBlock>("Room"); sensorText = Find<TextBlock>("Sensor"); status = Find<TextBlock>("Status");
-        keys = Find<Canvas>("Keys");
-        DrawKeys(keys);
+        DrawKeys(Find<Canvas>("Keys"));
 
         darkLight = Equals(Registry.GetValue(Settings, "DarkLight", 1), 2) ? 2 : 1;
         Find<RadioButton>(darkLight == 2 ? "High" : "Low").IsChecked = true;
@@ -315,7 +313,7 @@ class App
 
     void ShowMode()
     {
-        Find<StackPanel>("RoomOptions").Visibility = byTime ? Visibility.Collapsed : Visibility.Visible;
+        Find<TextBlock>("RoomOptions").Visibility = byTime ? Visibility.Collapsed : Visibility.Visible;
         Find<StackPanel>("TimeOptions").Visibility = byTime ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -387,12 +385,10 @@ class App
         status.Text = sensorProblem ?? lightProblem ?? readProblem ?? (lastRead == default(DateTime) ? lightText : lightText + ", checked at " + lastRead.ToString("HH:mm:ss"));
         tray.Text = level == 0 ? "Auto Backlight" : heading + ", " + lightText.ToLowerInvariant();
 
-        // Light spills out around the keys, as on the real keyboard, but dimly so the window does not light your face
-        keys.Background = Brush(light == 2 ? "#747E87" : light == 1 ? "#41484E" : "#101112");
         foreach (var letter in letters)
         {
-            letter.Foreground = Brush(light > 0 ? "#FFFFFF" : "#4A4E52");
-            letter.Effect = light > 0 ? new DropShadowEffect { Color = Colors.White, BlurRadius = light == 2 ? 18 : 10, ShadowDepth = 0 } : null;
+            letter.Foreground = Brush(light == 2 ? "#FFFFFF" : light == 1 ? "#C2C9CF" : "#45494D");
+            letter.Effect = light > 0 ? new DropShadowEffect { Color = Colors.White, BlurRadius = light == 2 ? 20 : 8, ShadowDepth = 0 } : null;
         }
     }
 
@@ -401,29 +397,33 @@ class App
 
     static SolidColorBrush Brush(string color) { return (SolidColorBrush)new BrushConverter().ConvertFromString(color); }
 
-    /// The middle of a ThinkPad keyboard, with the pointing stick between G, H and B.
+    /// The middle of a ThinkPad keyboard, with the pointing stick between G, H and B. Keys run past every edge to fill the pane.
     void DrawKeys(Canvas canvas)
     {
-        DrawRow(canvas, "DFGHJK", 7, 16);
-        DrawRow(canvas, "XCVBNM,", -24, 78);
+        DrawRow(canvas, "WERTYUIOP", -20, -46);
+        DrawRow(canvas, "SDFGHJKL", -5, 16);
+        DrawRow(canvas, "ZXCVBNM,.", -36, 78);
+        DrawRow(canvas, "  ", -52, 140);
+        DrawKey(canvas, "", 72, 140, 304);   // space bar
+        DrawRow(canvas, "  ", 382, 140);
         var stick = new System.Windows.Shapes.Ellipse { Width = 20, Height = 20, Fill = Brush("#D3222A"), Stroke = Brush("#17181A"), StrokeThickness = 2 };
-        Canvas.SetLeft(stick, 180); Canvas.SetTop(stick, 65);
+        Canvas.SetLeft(stick, 230); Canvas.SetTop(stick, 65);
         canvas.Children.Add(stick);
     }
 
     void DrawRow(Canvas canvas, string keys, double left, double top)
     {
-        foreach (char key in keys)
-        {
-            var letter = new TextBlock { Text = key.ToString(), FontSize = 17, Margin = new Thickness(10, 6, 0, 0) };
-            var cap = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(5, 5, 9, 9), Background = Brush("#2A2C2F"), BorderBrush = Brush("#3C3F43"), BorderThickness = new Thickness(1), Child = letter };
-            Canvas.SetLeft(cap, left); Canvas.SetTop(cap, top);
-            canvas.Children.Add(cap);
-            letters.Add(letter);
-            left += 62;
-        }
+        foreach (char key in keys) { DrawKey(canvas, key.ToString(), left, top, 56); left += 62; }
     }
 
+    void DrawKey(Canvas canvas, string text, double left, double top, double width)
+    {
+        var letter = new TextBlock { Text = text, FontSize = 17, Margin = new Thickness(10, 6, 0, 0) };
+        var cap = new Border { Width = width, Height = 56, CornerRadius = new CornerRadius(5, 5, 9, 9), Background = Brush("#2A2C2F"), BorderBrush = Brush("#3C3F43"), BorderThickness = new Thickness(1), Child = letter };
+        Canvas.SetLeft(cap, left); Canvas.SetTop(cap, top);
+        canvas.Children.Add(cap);
+        letters.Add(letter);
+    }
     static Drawing.Icon DrawIcon()
     {
         using (var image = new Drawing.Bitmap(32, 32))

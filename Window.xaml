@@ -1,8 +1,8 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Auto Backlight" Width="396" SizeToContent="Height" ResizeMode="CanMinimize"
+        Title="Auto Backlight" SizeToContent="WidthAndHeight" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
-        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="15"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
         Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}">
   <Window.Resources>
     <!-- Always dark: a bright window can light your face, which the sensor may take for a bright room -->
@@ -29,12 +29,12 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <StackPanel Orientation="Horizontal" Background="Transparent" MinHeight="44">
-              <Grid Width="20" Height="20" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Background="Transparent" MinHeight="32">
+              <Grid Width="16" Height="16" VerticalAlignment="Center">
                 <Ellipse x:Name="Ring" Stroke="{DynamicResource Outline}" StrokeThickness="2"/>
-                <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{DynamicResource Accent}" Visibility="Collapsed"/>
+                <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource Accent}" Visibility="Collapsed"/>
               </Grid>
-              <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center"/>
+              <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
@@ -54,12 +54,12 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="CheckBox">
-            <StackPanel Orientation="Horizontal" Background="Transparent" MinHeight="44">
-              <Border x:Name="Box" Width="20" Height="20" CornerRadius="4" BorderThickness="2"
+            <StackPanel Orientation="Horizontal" Background="Transparent" MinHeight="32">
+              <Border x:Name="Box" Width="16" Height="16" CornerRadius="3" BorderThickness="2"
                       BorderBrush="{DynamicResource Outline}" VerticalAlignment="Center">
-                <Path x:Name="Tick" Data="M3,8 L6.5,11.5 L13,4.5" Stroke="{DynamicResource Accent}" StrokeThickness="2.5" Visibility="Collapsed"/>
+                <Path x:Name="Tick" Data="M2,6 L5,9 L10,3" Stroke="{DynamicResource Accent}" StrokeThickness="2.5" Visibility="Collapsed"/>
               </Border>
-              <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center"/>
+              <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
@@ -75,11 +75,11 @@
     <Style TargetType="TextBox">
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
-      <Setter Property="Width" Value="76"/>
+      <Setter Property="Width" Value="62"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TextBox">
-            <Border x:Name="Edge" MinHeight="36" Padding="8,0" CornerRadius="4" BorderThickness="2"
+            <Border x:Name="Edge" MinHeight="30" Padding="8,0" CornerRadius="4" BorderThickness="2"
                     BorderBrush="{DynamicResource Outline}" Background="Transparent">
               <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
             </Border>
@@ -100,7 +100,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Edge" MinHeight="36" Padding="14,0" CornerRadius="4" BorderThickness="1"
+            <Border x:Name="Edge" MinHeight="30" Padding="14,0" CornerRadius="4" BorderThickness="1"
                     BorderBrush="{DynamicResource Outline}" Background="Transparent">
               <ContentPresenter VerticalAlignment="Center"/>
             </Border>
@@ -115,54 +115,65 @@
     </Style>
   </Window.Resources>
 
-  <StackPanel>
-    <!-- Keys are drawn in code and lit like the real keyboard -->
+  <StackPanel Width="480">
+    <!-- Keys are drawn in code and lit like the real keyboard. The background stays unlit -->
     <Canvas x:Name="Keys" Height="150" Background="#101112" ClipToBounds="True" IsHitTestVisible="False"/>
 
-    <StackPanel Margin="24,20,24,20">
-      <DockPanel>
-        <TextBlock x:Name="Sensor" DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="12,0,0,4" Foreground="{DynamicResource Quiet}"/>
-        <TextBlock x:Name="Room" Text="Reading the room" FontSize="28" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"
-                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-      </DockPanel>
-      <TextBlock x:Name="Status" Margin="0,4,0,0" TextWrapping="Wrap" MinHeight="20"/>
+    <Grid Margin="24,16,24,16">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="128"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
 
-      <TextBlock Text="Turn the light on" FontWeight="SemiBold" Margin="0,24,0,0"/>
-      <StackPanel Orientation="Horizontal">
-        <RadioButton x:Name="ByRoom" Content="In dark rooms" GroupName="Mode" Margin="0,0,36,0" AutomationProperties.HelpText="Turn the light on"/>
+      <StackPanel Grid.ColumnSpan="2" Margin="0,0,0,12">
+        <DockPanel>
+          <TextBlock x:Name="Sensor" DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="12,0,0,3" Foreground="{DynamicResource Quiet}"/>
+          <TextBlock x:Name="Room" Text="Reading the room" FontSize="22" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"
+                     TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        </DockPanel>
+        <TextBlock x:Name="Status" Margin="0,2,0,0" TextWrapping="Wrap" MinHeight="18"/>
+      </StackPanel>
+
+      <TextBlock Grid.Row="1" Text="Turn the light on" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+        <RadioButton x:Name="ByRoom" Content="In dark rooms" GroupName="Mode" Margin="0,0,28,0" AutomationProperties.HelpText="Turn the light on"/>
         <RadioButton x:Name="ByTime" Content="At set times" GroupName="Mode" AutomationProperties.HelpText="Turn the light on"/>
       </StackPanel>
-      <StackPanel x:Name="RoomOptions">
-        <TextBlock FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource Quiet}"
-                   Text="Keep the camera shutter open. When it is closed, every room reads as dark."/>
-        <TextBlock Margin="0,8,0,0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource Quiet}"
-                   Text="Checks every second while this window is in front or just after unlocking, and once a minute otherwise."/>
-      </StackPanel>
-      <StackPanel x:Name="TimeOptions" Visibility="Collapsed">
-        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-          <TextBlock x:Name="OnLabel" Text="On at" VerticalAlignment="Center" Margin="0,0,10,0"/>
+
+      <TextBlock x:Name="RoomOptions" Grid.Row="2" Grid.Column="1" Margin="0,0,0,8" FontSize="12" LineHeight="17" TextWrapping="Wrap" Foreground="{DynamicResource Quiet}"
+                 Text="If dim rooms read as bright, close the camera shutter slowly until this says Dark room. Only a small part of its travel counts, so move it a tiny bit at a time. Fully closed always reads as dark."/>
+      <StackPanel x:Name="TimeOptions" Grid.Row="2" Grid.Column="1" Margin="0,2,0,8" Visibility="Collapsed">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock x:Name="OnLabel" Text="On at" VerticalAlignment="Center" Margin="0,0,8,0"/>
           <TextBox x:Name="OnAt" AutomationProperties.LabeledBy="{Binding ElementName=OnLabel}" AutomationProperties.HelpText="24-hour time, like 17:00"/>
-          <TextBlock x:Name="OffLabel" Text="Off at" VerticalAlignment="Center" Margin="24,0,10,0"/>
+          <TextBlock x:Name="OffLabel" Text="Off at" VerticalAlignment="Center" Margin="20,0,8,0"/>
           <TextBox x:Name="OffAt" AutomationProperties.LabeledBy="{Binding ElementName=OffLabel}" AutomationProperties.HelpText="24-hour time, like 08:00"/>
         </StackPanel>
-        <TextBlock x:Name="TimeError" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
-        <TextBlock Margin="0,8,0,0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource Quiet}"
+        <TextBlock x:Name="TimeError" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+        <TextBlock Margin="0,6,0,0" FontSize="12" LineHeight="17" TextWrapping="Wrap" Foreground="{DynamicResource Quiet}"
                    Text="24-hour times, like 17:00. The room sensor is not used."/>
       </StackPanel>
 
-      <TextBlock Text="Brightness when it is on" FontWeight="SemiBold" Margin="0,24,0,0"/>
-      <StackPanel Orientation="Horizontal">
-        <RadioButton x:Name="Low" Content="Low" GroupName="Light" Margin="0,0,36,0" AutomationProperties.HelpText="Brightness when it is on"/>
-        <RadioButton x:Name="High" Content="High" GroupName="Light" AutomationProperties.HelpText="Brightness when it is on"/>
+      <TextBlock Grid.Row="3" Text="Brightness" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal">
+        <RadioButton x:Name="Low" Content="Low" GroupName="Light" Margin="0,0,28,0" AutomationProperties.HelpText="Brightness when the light is on"/>
+        <RadioButton x:Name="High" Content="High" GroupName="Light" AutomationProperties.HelpText="Brightness when the light is on"/>
       </StackPanel>
 
-      <CheckBox x:Name="Startup" Content="Start when I sign in to Windows" Margin="0,12,0,0"/>
-
-      <DockPanel Margin="0,16,0,0">
+      <DockPanel Grid.Row="4" Grid.ColumnSpan="2" Margin="0,12,0,0">
         <Button x:Name="Quit" DockPanel.Dock="Right" Content="Quit app" Margin="16,0,0,0" VerticalAlignment="Center"/>
-        <TextBlock FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Quiet}"
-                   Text="Closing the window keeps it running by the clock."/>
+        <StackPanel>
+          <CheckBox x:Name="Startup" Content="Start when I sign in to Windows" HorizontalAlignment="Left"/>
+          <TextBlock FontSize="12" Foreground="{DynamicResource Quiet}" Text="Closing the window keeps it running by the clock."/>
+        </StackPanel>
       </DockPanel>
-    </StackPanel>
+    </Grid>
   </StackPanel>
 </Window>
