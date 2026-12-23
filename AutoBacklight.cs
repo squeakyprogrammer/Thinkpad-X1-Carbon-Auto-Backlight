@@ -23,7 +23,7 @@ using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("Auto Backlight")]
-[assembly: AssemblyVersion("1.3.0")]
+[assembly: AssemblyVersion("1.3.1")]
 
 /// Keyboard backlight through Lenovo's power driver. Levels: 0 off, 1 low, 2 high.
 static class Backlight
@@ -135,6 +135,7 @@ class App
     bool byTime;            // follow the set times instead of the room sensor
     TimeSpan onAt, offAt;
     int level;              // last sensor reading, 0 before the first. With set times: dark while the light should be on
+    int drawn = -2;         // light level the keys were last drawn with
     int settled;            // last reading that held long enough to act on
     bool waiting, quitting;
     DateTime asked, lastRead, changed, quickUntil;
@@ -144,6 +145,12 @@ class App
     static int LightFor(int level, int darkLight)
     {
         return level == Bright ? 0 : level == Dark ? darkLight : -1;
+    }
+
+    /// Whether a change has held long enough to act on. The sensor can flicker for a second or two.
+    static bool Lasted(int level, int settled, TimeSpan held)
+    {
+        return level != settled && held >= TimeSpan.FromSeconds(3);
     }
 
     /// Whether the light should be on. The hours may run past midnight.
@@ -172,6 +179,7 @@ class App
             && InHours(noon, eight, five) && !InHours(five, eight, five) && !InHours(TimeSpan.Zero, eight, five)
             && ParsesAs("17:00", "17:00") && ParsesAs("8:05", "08:05") && ParsesAs("1700", "17:00") && ParsesAs("17", "17:00") && ParsesAs("7", "07:00")
             && ParsesAs("5pm", "17:00") && ParsesAs("5:30 PM", "17:30") && ParsesAs("12am", "00:00") && ParsesAs("25:00", null) && ParsesAs("", null) && ParsesAs("late", null)
+            && !Lasted(Dark, Bright, TimeSpan.FromSeconds(1.6)) && Lasted(Dark, Bright, TimeSpan.FromSeconds(3)) && !Lasted(Dark, Dark, TimeSpan.FromHours(1))
             && LightFor(Bright, 2) == 0 && LightFor(Dark, 1) == 1 && LightFor(Dark, 2) == 2 && LightFor(0, 1) == -1 && LightFor(3, 1) == -1
             && Backlight.SetArgument(0x00250201, 0) == 0x100 && Backlight.SetArgument(0x00050231, 2) == 0x32;
     }
@@ -221,12 +229,14 @@ class App
         Find<RadioButton>("ByTime").Checked += delegate { ChooseMode(true); };
 
         var startup = Find<CheckBox>("Startup");
-        startup.IsChecked = Registry.GetValue(RunKey, "AutoBacklight", null) != null;
-        startup.Click += delegate
+        string command = "\"" + Assembly.GetExecutingAssembly().Location + "\" /hidden";
+        startup.IsChecked = command.Equals(Registry.GetValue(RunKey, "AutoBacklight", null) as string, StringComparison.OrdinalIgnoreCase);   // not ticked if the app was moved
+        RoutedEventHandler save = delegate
         {
-            if (startup.IsChecked == true) Registry.SetValue(RunKey, "AutoBacklight", "\"" + Assembly.GetExecutingAssembly().Location + "\" /hidden");
+            if (startup.IsChecked == true) Registry.SetValue(RunKey, "AutoBacklight", command);
             else using (var run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) run.DeleteValue("AutoBacklight", false);
         };
+        startup.Checked += save; startup.Unchecked += save;   // not Click, which screen readers don't raise
 
         var icon = DrawIcon();
         window.Icon = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
@@ -279,7 +289,7 @@ class App
         }
         if (waiting)
         {
-            if (DateTime.Now - asked < TimeSpan.FromSeconds(5)) return;
+            if (DateTime.Now - asked < TimeSpan.FromSeconds(10)) return;   // finding the sensor can take most of this
             sensor.Reset();
             sensorProblem = "The brightness sensor is not answering. Trying again.";
         }
@@ -304,9 +314,8 @@ class App
         sensorProblem = null;
         lastRead = DateTime.Now;
         if (value != level) { level = value; changed = DateTime.Now; }
-        // The sensor can flicker for a second or two, so a change has to hold before the light follows.
         // Nothing happens without a change, so a level set with Fn+Space is left alone until then.
-        if (level != settled && DateTime.Now - changed >= TimeSpan.FromSeconds(3)) { settled = level; ApplyLight(); }
+        if (Lasted(level, settled, DateTime.Now - changed)) { settled = level; ApplyLight(); }
         SetPace();
         Render();
     }
@@ -363,7 +372,12 @@ class App
         int light = LightFor(settled, darkLight);
         if (light < 0) return;
         try { Backlight.Level = light; lightProblem = null; }
-        catch (Win32Exception e) { lightProblem = "The keyboard light could not be changed: " + e.Message; }
+        catch (Win32Exception e)
+        {
+            lightProblem = "The keyboard light could not be changed: " + e.Message;
+            settled = 0;   // not done, so try again in a second
+            SetPace();
+        }
     }
 
     void Render()
@@ -385,6 +399,8 @@ class App
         status.Text = sensorProblem ?? lightProblem ?? readProblem ?? (lastRead == default(DateTime) ? lightText : lightText + ", checked at " + lastRead.ToString("HH:mm:ss"));
         tray.Text = level == 0 ? "Auto Backlight" : heading + ", " + lightText.ToLowerInvariant();
 
+        if (light == drawn) return;
+        drawn = light;
         foreach (var letter in letters)
         {
             letter.Foreground = Brush(light == 2 ? "#FFFFFF" : light == 1 ? "#C2C9CF" : "#45494D");
@@ -424,6 +440,7 @@ class App
         canvas.Children.Add(cap);
         letters.Add(letter);
     }
+
     static Drawing.Icon DrawIcon()
     {
         using (var image = new Drawing.Bitmap(32, 32))

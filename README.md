@@ -61,7 +61,7 @@ The shutter covers the camera too, so open it fully for video calls.
 
 ## Build it yourself
 
-Run `build.cmd`. It makes `AutoBacklight.exe` with the C# compiler that comes with Windows.
+Choose **Quit app** first if the app is running, because Windows can't replace the file while it's open. Then run `build.cmd`. It makes `AutoBacklight.exe` with the C# compiler that comes with Windows.
 
 ## How it works
 
@@ -75,7 +75,7 @@ Neither the sensor nor the driver commands are officially documented, so a Lenov
 
 ## Remove it
 
-Untick **Start when I sign in to Windows**, choose **Quit app**, then delete `AutoBacklight.exe`.
+Untick **Start when I sign in to Windows**, choose **Quit app**, then delete `AutoBacklight.exe`. To remove its saved settings too, delete the registry key `HKEY_CURRENT_USER\Software\AutoBacklight`.
 
 ## Credit
 
