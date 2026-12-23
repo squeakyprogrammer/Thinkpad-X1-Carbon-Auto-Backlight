@@ -26,12 +26,19 @@ Only the X1 Carbon Gen 11 has been tested. The rest is worked out from Lenovo's 
 
 Most other ThinkPads don't have the brightness sensor. To check one, run the app: if the sensor is missing, it says so and leaves the light alone. If it shows a level, turn the room lights off and on to make sure it follows them.
 
-## Build and run
+## Download and run
 
-1. Run `build.cmd`. It uses the C# compiler that comes with Windows.
-2. Open `AutoBacklight.exe`.
+1. Download [AutoBacklight.exe](https://github.com/squeakyprogrammer/Thinkpad-X1-Carbon-Auto-Backlight/releases/latest/download/AutoBacklight.exe).
+2. Move it to a folder where it can stay, then open it.
+3. Tick **Start when I sign in to Windows** if you want it to run all the time.
+
+The app isn't signed, so Windows may warn you the first time you open it. If you'd rather not trust the download, build it yourself.
 
 Closing the window keeps the app running by the clock. Use **Quit app** to stop it.
+
+## Build it yourself
+
+Run `build.cmd`. It makes `AutoBacklight.exe` with the C# compiler that comes with Windows.
 
 ## How it works
 
@@ -43,7 +50,7 @@ Neither the sensor nor the driver commands are officially documented, so a Lenov
 
 ## Remove it
 
-Untick **Start when I sign in to Windows**, choose **Quit app**, then delete the folder.
+Untick **Start when I sign in to Windows**, choose **Quit app**, then delete `AutoBacklight.exe`.
 
 ## Credit
 
