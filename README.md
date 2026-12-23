@@ -6,11 +6,25 @@ It shows whether the room reads as bright (1) or dark (2) right now, and lets yo
 
 ## Requirements
 
-- Made for and tested on a ThinkPad X1 Carbon Gen 11 with the computer vision camera, on Windows 11
+- A ThinkPad with the right camera (see below), on Windows 11
 - Lenovo's power management driver, which normally comes with the laptop
 - The camera shutter open. When it is closed, every room reads as dark
 
 No admin rights and nothing to install.
+
+## Compatible ThinkPads
+
+Only the X1 Carbon Gen 11 has been tested. The rest is worked out from Lenovo's spec sheets and press reports, checked in December 2026.
+
+| Chance | Models |
+|---|---|
+| Tested, works | X1 Carbon Gen 11 |
+| Likely | X1 Carbon Gen 10, X1 Yoga Gen 7 and 8, X1 Nano Gen 2 and 3 |
+| Possible | X1 Carbon Gen 12 and 13, X1 2-in-1 Gen 9 and 10, X1 Fold 16 Gen 1 |
+
+**The camera matters as well as the model.** Lenovo sold these laptops with different cameras, and the app needs the one listed as "MIPI, Computer Vision" on [Lenovo's spec sheets](https://psref.lenovo.com). The same model with another camera probably won't work.
+
+Most other ThinkPads don't have the brightness sensor. To check one, run the app: if the sensor is missing, it says so and leaves the light alone. If it shows a level, turn the room lights off and on to make sure it follows them.
 
 ## Build and run
 
