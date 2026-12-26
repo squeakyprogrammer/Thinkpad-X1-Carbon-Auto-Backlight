@@ -13,6 +13,8 @@ It shows whether the room reads as bright (1) or dark (2) right now, and lets yo
 
 No admin rights and nothing to install.
 
+**The camera light stays off.** The app does not use the normal camera. It reads a separate brightness sensor beside it, so the "camera in use" light does not come on and no pictures are taken.
+
 ## Compatible ThinkPads
 
 This is about following the room. Set times don't use the camera or the sensor, so they may work on other ThinkPads with a backlit keyboard and Lenovo's driver, but that hasn't been tested.
